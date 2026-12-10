@@ -37,6 +37,12 @@ const jsonBody = express.json({ limit: "12mb" });
 app.use((req, res, next) => req.path === "/api/webhooks/stripe" ? next() : jsonBody(req, res, next));
 // Tenant-requested support sessions: restrict + mask every /api call they make.
 app.use("/api", supportAccess.limits.api, supportAccess.guard());
+// Sign-in routes get a much tighter per-IP cap to slow automated PIN/code guessing
+// (per-account lockout in auth.js still applies on top of this).
+const rateLimit = require("express-rate-limit");
+const authLimiter = rateLimit({ windowMs: 60 * 1000, limit: 20, standardHeaders: true, legacyHeaders: false,
+  message: { error: "too_many_attempts", message: "Too many sign-in attempts. Please wait a minute and try again." } });
+app.use(["/api/auth/lookup", "/api/auth/pin", "/api/auth/totp", "/api/auth/enrol", "/api/auth/set-pin", "/api/auth/backup"], authLimiter);
 app.use("/api", proposalTemplate.templatesOnlyGuard());
 
 const ok = (res, body) => res.json(body);
@@ -290,7 +296,11 @@ proposalTemplate.register(app, { h, ok });
 // Uses the Anthropic API when ANTHROPIC_API_KEY is set in the
 // environment; otherwise tells the UI it isn't configured yet.
 // ============================================================
-app.post("/api/ai/assist", A.authRequired, h(async (req, res) => {
+// Per-user cap on the AI assistant so one account (or a stolen login) can't run up API costs.
+const aiLimiter = rateLimit({ windowMs: 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false,
+  keyGenerator: (req) => "ai:" + (req.user && req.user.sub),
+  message: { error: "ai_rate_limited", message: "You're sending messages too quickly. Please wait a minute." } });
+app.post("/api/ai/assist", A.authRequired, aiLimiter, h(async (req, res) => {
   const key = process.env.ANTHROPIC_API_KEY;
   if (!key) return ok(res, { configured: false });
   // Paid add-on ($19/mo) with a monthly cap; the reseller's own use is free.
