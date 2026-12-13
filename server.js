@@ -209,6 +209,12 @@ app.post("/api/auth/backup/regenerate", A.authRequired, h(async (req, res) => {
 }));
 
 // How many unused recovery codes remain (for a "you have N left" nudge).
+// Settings → Security: the sign-in before this one (the current one is the newest row).
+app.get("/api/auth/last-login", A.authRequired, h(async (req, res) => {
+  const r = await one("select created_at from audit_log where actor_id=$1 and action='login' order by created_at desc offset 1 limit 1", [req.user.sub]);
+  ok(res, { at: r ? r.created_at : null });
+}));
+
 app.get("/api/auth/backup/count", A.authRequired, h(async (req, res) => {
   const r = await one("select count(*)::int as c from backup_codes where user_id=$1 and used_at is null", [req.user.sub]);
   ok(res, { remaining: (r && r.c) || 0 });
@@ -794,9 +800,32 @@ app.get("/api/quotes/:id", A.authRequired, A.requireRole("tenant_admin", "staff"
   ok(res, q);
 }));
 
+// Quote pictures (rooftop capture, site plan, added photos) are shown in proposals and the
+// customer portal, so only real raster images are accepted: PNG, JPEG, WebP or GIF as a
+// base64 data URL (max ~8 MB), or an https link. SVG and anything else is refused.
+const QUOTE_IMG_RE = /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=\s]+$/;
+function badQuotePicture(spec) {
+  const seen = new Set();
+  const walk = (v, key, depth) => {
+    if (v == null || depth > 6) return null;
+    if (typeof v === "object") {
+      if (seen.has(v)) return null; seen.add(v);
+      for (const [k, x] of Object.entries(v)) { const b = walk(x, k, depth + 1); if (b) return b; }
+      return null;
+    }
+    if (typeof v !== "string" || !/image$/i.test(String(key || "")) || v === "") return null;
+    if (/^https:\/\//i.test(v) && v.length < 2048) return null;
+    if (v.length > 11 * 1024 * 1024) return key + ": picture too large";
+    return QUOTE_IMG_RE.test(v) ? null : key + ": not a PNG, JPEG, WebP or GIF picture";
+  };
+  return walk(spec, "", 0);
+}
+
 app.post("/api/quotes", A.authRequired, A.requireRole("tenant_admin", "staff", "contractor", "reseller"), h(async (req, res) => {
   const d = req.body || {};
   if (await foreignClient(req, d.client_id)) return res.status(404).json({ error: "client_not_found" });
+  const badPic = badQuotePicture(d.spec);
+  if (badPic) return res.status(400).json({ error: "bad_picture", message: badPic });
   const id = d.id && /^[\w-]+$/.test(d.id) ? d.id : "qt-" + rid().slice(0, 8);
   // Sequential-ish human number; fine for display (not a uniqueness guarantee).
   const cnt = await one("select count(*)::int as c from quotes where tenant_id=$1", [tenantOf(req)]);
@@ -815,6 +844,8 @@ app.put("/api/quotes/:id", A.authRequired, A.requireRole("tenant_admin", "staff"
   if (!cur || cur.tenant_id !== tenantOf(req)) return res.status(404).json({ error: "not_found" });
   const d = req.body || {};
   if (await foreignClient(req, d.client_id)) return res.status(404).json({ error: "client_not_found" });
+  const badPic = badQuotePicture(d.spec);
+  if (badPic) return res.status(400).json({ error: "bad_picture", message: badPic });
   await run(`update quotes set number=$1, client_id=$2, deal_id=$3, customer=$4, enq=$5, status=$6, validity=$7, notes=$8, lines=$9, spec=$10, total=$11, updated_at=now() where id=$12`,
     [d.number ?? cur.number, d.client_id ?? cur.client_id, d.deal_id ?? cur.deal_id,
      d.customer != null ? JSON.stringify(d.customer) : cur.customer, d.enq ?? cur.enq, d.status ?? cur.status,
