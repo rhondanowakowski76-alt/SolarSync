@@ -1017,6 +1017,37 @@ select.field-input option { background: #161E27; color: #e0e8f0; }
 .ss-drawer-scrim.on { opacity: 1; pointer-events: auto; }
 .ss-drawer { position: fixed; top: 0; right: 0; height: 100vh; width: min(440px, 92vw); background: #0c1521; border-left: 1px solid var(--line-strong); box-shadow: -16px 0 50px rgba(0,0,0,0.5); transform: translateX(100%); transition: transform .26s cubic-bezier(.4,0,.2,1); z-index: 81; display: flex; flex-direction: column; }
 .ss-drawer.on { transform: translateX(0); }
+/* Closed drawer: hidden (not just slid off-screen) so phones don't treat it as page width. */
+.ss-drawer:not(.on) { visibility: hidden; transition: transform .26s cubic-bezier(.4,0,.2,1), visibility 0s linear .26s; }
+/* Nothing may push the page wider than the screen on phones and tablets. */
+html, body { max-width: 100%; overflow-x: clip; }
+@media (max-width: 900px) {
+  /* Wide tables scroll inside their card instead of stretching the page. */
+  :not(.tbl-wrap) > table.tbl { display: block; max-width: 100%; min-width: 0 !important; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .card, .grid > *, main, section, .panel, .stack, .stack > *, .dash-grid > * { min-width: 0; }
+  .dash-grid { grid-template-columns: minmax(0, 1fr) !important; }
+  /* Rows of buttons (filters, categories, actions) wrap instead of running off the screen. */
+  [style*="display: flex"]:has(> .btn + .btn), [style*="display:flex"]:has(> .btn + .btn) { flex-wrap: wrap; }
+  .field, .field-input, input, select, textarea { min-width: 0; max-width: 100%; }
+  .field-input { width: 100%; box-sizing: border-box; }
+}
+@media (max-width: 600px) {
+  /* Card grids that size themselves (auto-fit / auto-fill) become one column on phones. */
+  [style*="auto-fit"], [style*="auto-fill"] { grid-template-columns: minmax(0, 1fr) !important; }
+  /* Main + side-panel layouts stack on phones. */
+  [style*="1fr min("] { grid-template-columns: minmax(0, 1fr) !important; }
+  .quote-stepper { padding: 12px 10px 0 !important; }
+  .quote-stepper button { gap: 6px !important; }
+  .quote-stepper button span { font-size: 11.5px !important; }
+  .quote-stepper > div { margin: 0 6px !important; min-width: 8px; }
+  .card-head { flex-wrap: wrap; gap: 8px; }
+  /* 3- and 4-across stat grids become 2-across on phones. */
+  [style*="repeat(4, 1fr)"], [style*="repeat(3, 1fr)"], [style*="repeat(4,1fr)"], [style*="repeat(3,1fr)"] { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .chat-input { gap: 8px; }
+  .chat-input input { flex: 1 1 auto; min-width: 0; }
+  .chat-input .btn { flex: 0 0 auto; padding-left: 12px; padding-right: 12px; }
+  img, video { max-width: 100%; }
+}
 .ss-drawer-head { display: flex; align-items: center; justify-content: space-between; padding: 18px 20px; border-bottom: 1px solid var(--line); flex: 0 0 auto; }
 .ss-drawer-body { flex: 1; overflow-y: auto; padding: 16px; min-height: 0; }
 .ss-drawer .msgr-thread { min-height: 0; height: 100%; }
@@ -6387,7 +6418,7 @@ function useQuotes() {
 function StepBar({ step, onStep }) {
   const steps = ["Client & Items", "System Design", "Proposal"];
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 0, padding: "18px 28px 0" }}>
+    <div className="quote-stepper" style={{ display: "flex", alignItems: "center", gap: 0, padding: "18px 28px 0" }}>
       {steps.map((label, i) => {
         const num = i + 1;
         const done = step > num;
@@ -17703,7 +17734,7 @@ function ClientSystem() {
           <div style={{ display: "grid", gridTemplateColumns: "repeat(12,1fr)", marginTop: 8 }}>
             {months.map(m => <div key={m} style={{ textAlign: "center", fontSize: 10.5, color: "var(--tx-faint)", fontFamily: "var(--font-head)" }}>{m}</div>)}
           </div>
-          <div style={{ display: "flex", justifyContent: "space-between", marginTop: 16, paddingTop: 16, borderTop: "1px solid var(--line)" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 12, marginTop: 16, paddingTop: 16, borderTop: "1px solid var(--line)" }}>
             <div><div className="card-sub">12-mo total</div><div style={{ fontFamily: "var(--font-head)", fontWeight: 700, fontSize: 22, color: "var(--tx-hi)" }}>6.97 MWh</div></div>
             <div><div className="card-sub">Bill savings</div><div style={{ fontFamily: "var(--font-head)", fontWeight: 700, fontSize: 22, color: "var(--success)" }}>$1,880</div></div>
             <div><div className="card-sub">Feed-in credit</div><div style={{ fontFamily: "var(--font-head)", fontWeight: 700, fontSize: 22, color: "var(--blue-light)" }}>$412</div></div>
@@ -20403,7 +20434,7 @@ function FormViewer({ form, onClose }) {
           <button className="btn" style={{ padding: "6px 13px", fontSize: 12.5 }} onClick={downloadForm}><Icon d={ICONS.download} size={13} stroke={2} /> Download</button>
           <button className="icon-btn" onClick={onClose} style={{ width: 32, height: 32 }}><Icon d="M18 6L6 18M6 6l12 12" size={15} stroke={2.2} /></button>
         </div>
-        <iframe id="ss-form-iframe" srcDoc={html} style={{ flex: 1, border: "none", background: "#fff" }} title={form.title} />
+        <iframe id="ss-form-iframe" sandbox="allow-same-origin allow-modals" srcDoc={html} style={{ flex: 1, border: "none", background: "#fff" }} title={form.title} />
       </div>
     </div>
   );
@@ -21598,6 +21629,27 @@ window.ResellerAnalytics = ResellerAnalytics;
 /* ============================================================
    Generic Settings — works for every portal
    ============================================================ */
+/* Settings → Security: the real previous sign-in, in the viewer's own time zone. */
+function LastLogin() {
+  const [txt, setTxt] = React.useState("Loading…");
+  React.useEffect(() => {
+    let live = true;
+    (async () => {
+      try {
+        const r = await window.ssApi.get("/auth/last-login");
+        if (!live) return;
+        if (!r || !r.at) { setTxt("This is your first sign-in"); return; }
+        const d = new Date(r.at), now = new Date();
+        const day = d.toDateString() === now.toDateString() ? "Today"
+          : d.toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+        setTxt(day + " · " + d.toLocaleTimeString("en-AU", { hour: "numeric", minute: "2-digit" }));
+      } catch (e) { if (live) setTxt("Not available offline"); }
+    })();
+    return () => { live = false; };
+  }, []);
+  return <>{txt}</>;
+}
+
 function Settings({ portal, brand, user }) {
   const isReseller = portal === "reseller";
   const isClient = portal === "client";
@@ -21714,7 +21766,7 @@ function Settings({ portal, brand, user }) {
             </div>
             <div className="comp-row" style={{ padding: "12px 4px" }}>
               <span className="comp-check ok"><Icon d={ICONS.user} size={14} stroke={2} /></span>
-              <div><div className="comp-label">Last login</div><div className="card-sub">Today · 7:42 AM · Brisbane QLD</div></div>
+              <div><div className="comp-label">Last login</div><div className="card-sub"><LastLogin /></div></div>
             </div>
             <button className="btn" style={{ width: "100%", justifyContent: "center", marginTop: 10 }} onClick={()=>setPinOpen(true)}><Icon d={ICONS.settings} size={15} stroke={2} /> Change PIN</button>
             <button className="btn" style={{ width: "100%", justifyContent: "center", marginTop: 8 }} onClick={()=>setRecovOpen(true)}><Icon d={ICONS.compliance} size={15} stroke={2} /> Recovery codes</button>

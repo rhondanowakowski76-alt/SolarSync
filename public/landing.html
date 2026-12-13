@@ -76,6 +76,9 @@
   .cta p{color:#c7d2e0;font-size:17px;margin:14px 0 28px;}
   footer{border-top:1px solid var(--line);padding:34px 0;color:var(--slate);font-size:13.5px;}
   .foot{display:flex;justify-content:space-between;flex-wrap:wrap;gap:14px;align-items:center;}
+  html,body{max-width:100%;overflow-x:clip;}
+  @media(max-width:400px){ .logo-txt .c{display:none;} .wrap.nav{padding-left:14px;padding-right:14px;} }
+  @media(max-width:480px){ .nav-cta{gap:6px;} .nav-cta .btn{padding:8px 12px;font-size:13px;white-space:nowrap;} .logo-txt{font-size:16px;} .logo-mark{width:30px;height:30px;} }
   @media(max-width:860px){ .hero h1{font-size:36px;} .grid,.price-grid{grid-template-columns:1fr;} .sec-title,.band h2,.cta h2{font-size:26px;} }
 </style>
 </head>
