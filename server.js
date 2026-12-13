@@ -327,7 +327,7 @@ app.post("/api/ai/assist", A.authRequired, aiLimiter, h(async (req, res) => {
   const r = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
-    body: JSON.stringify({ model: process.env.ANTHROPIC_MODEL || "claude-sonnet-5", max_tokens: 700, system, messages: clean }),
+    body: JSON.stringify({ model: process.env.ANTHROPIC_MODEL || "claude-sonnet-5-5", max_tokens: 700, system, messages: clean }),
   });
   const j = await r.json().catch(() => null);
   if (!r.ok) { console.error("ai_assist_upstream", j); return res.status(502).json({ error: "ai_upstream" }); }
